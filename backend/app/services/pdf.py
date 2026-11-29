@@ -1,0 +1,239 @@
+"""PDF export of the company analysis report."""
+import io
+from datetime import datetime, timezone
+from decimal import Decimal, ROUND_HALF_UP
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+YEARS_PER_TABLE = 6
+INK, RULE, SHADE = colors.HexColor("#14213d"), colors.HexColor("#c9ced8"), colors.HexColor("#eef1f6")
+
+
+def _fonts():
+    """Use DejaVu (wider character coverage) when installed, else Helvetica."""
+    base = Path("/usr/share/fonts/truetype/dejavu")
+    try:
+        pdfmetrics.registerFont(TTFont("Body", str(base / "DejaVuSans.ttf")))
+        pdfmetrics.registerFont(TTFont("Bold", str(base / "DejaVuSans-Bold.ttf")))
+        return "Body", "Bold"
+    except Exception:
+        return "Helvetica", "Helvetica-Bold"
+
+
+def render_pdf(company: dict, a: dict, user: str) -> bytes:
+    body, bold = _fonts()
+    P = ParagraphStyle("p", fontName=body, fontSize=8, leading=10.5, textColor=INK)
+    SMALL = ParagraphStyle("s", parent=P, fontSize=6.5, leading=8)
+    RIGHT = ParagraphStyle("r", parent=SMALL, alignment=2)
+    H1 = ParagraphStyle("h1", parent=P, fontName=bold, fontSize=17, leading=22, spaceAfter=4)
+    H2 = ParagraphStyle("h2", parent=P, fontName=bold, fontSize=11, leading=14, spaceBefore=9, spaceAfter=4,
+                        keepWithNext=True)
+    H3 = ParagraphStyle("h3", parent=P, fontName=bold, spaceBefore=4, spaceAfter=2, keepWithNext=True)
+    unit_mult = Decimal(a["display_unit_multiplier"])
+    cur = a["currencies"][-1] if a["currencies"] else company["currency"]
+    unit_label = f"{cur}, {a['display_unit']}"
+    years = [str(y) for y in a["years"]]
+    currency_of = {str(s["fiscal_year"]): s["currency"] for s in a["periods"]}
+    mixed = len(a["currencies"]) > 1
+    money_label = f"{a['display_unit']}, currency per year" if mixed else unit_label
+    story: list = []
+
+    def p(text, style=P):
+        return Paragraph(escape(str(text)), style)
+
+    def money(raw):
+        q = (Decimal(raw) / unit_mult).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        return f"{q:,}"
+
+    def plain(raw):
+        text = f"{Decimal(raw):,f}"
+        return text.rstrip("0").rstrip(".") if "." in text else text
+
+    def table(rows, widths, numeric_from=1):
+        data = [[p(c, RIGHT if (numeric_from and j >= numeric_from) else SMALL) for j, c in enumerate(r)]
+                for r in rows]
+        t = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
+        t.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, -1), 0.25, RULE), ("BACKGROUND", (0, 0), (-1, 0), SHADE),
+                               ("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 1.5),
+                               ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]))
+        story.extend([t, Spacer(1, 3)])
+
+    def year_table(first, rows_for):
+        for i in range(0, len(years), YEARS_PER_TABLE):
+            chunk = years[i:i + YEARS_PER_TABLE]
+            table([[first] + [f"FY{y}" + (f" ({currency_of[y]})" if mixed else "") for y in chunk]] + rows_for(chunk),
+                  [75 * mm] + [(190 / YEARS_PER_TABLE) * mm] * len(chunk))
+
+    def cell(result):
+        text = money(result["value"]) if result["unit"] == "currency" and result["value"] is not None else result["display"]
+        return text + (" (e)" if result["estimated"] and result["value"] is not None else "") + (
+            " *" if result["warnings"] else "")
+
+    def metric_section(ids_or_category):
+        ms = [m for m in a["metrics"] if (m["id"] in ids_or_category if isinstance(ids_or_category, tuple)
+                                          else m["category"] == ids_or_category)]
+        year_table("Metric", lambda ch: [[f"{m['id']}  {m['name']}" + (f" ({money_label})" if m["unit"] == "currency" else "")]
+                                         + [cell(m["results"][y]) for y in ch] for m in ms])
+
+    story += [p(f"{company['name']}: company analysis report", H1)]
+    if company["is_sample"]:
+        story.append(p("FICTIONAL SAMPLE COMPANY. All figures are synthetic.", H3))
+    story.append(p(f"Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC by {user}. Engine {a['engine_version']}. "
+                   f"Monetary amounts in {money_label} unless stated. (e) = uses estimates; * = see warnings."))
+    for n in a["notices"]:
+        story.append(p(n, H3))
+    if len(a["currencies"]) > 1:
+        story.append(p(f"WARNING: years are reported in different currencies ({', '.join(a['currencies'])}). Each amount is "
+                       "in that year's own currency (section 2); do not compare them directly.", H3))
+    if a["industry_warning"]:
+        story.append(p(a["industry_warning"], H3))
+
+    story.append(p("1. Company profile", H2))
+    table([["Item", "Detail"], ["Industry / sector", f"{company['industry']} / {company['sector']}"],
+           ["Country", company["country"]], ["Ticker", company["ticker"] or "-"],
+           ["Financial year-end", f"{company['fye_day']:02d}/{company['fye_month']:02d} (day/month)"],
+           ["Description", company["description"] or "-"]], [50 * mm, 215 * mm], 0)
+
+    story.append(p("2. Reporting basis and financial period", H2))
+    story.append(p(f"Basis: {a['basis']}. View: "
+                   f"{'latest saved versions' if a['view'] == 'latest' else 'as originally reported'}."))
+    if not years:
+        story.append(p("No financial data is available for this basis."))
+    else:
+        if a["gaps"]:
+            story.append(p("Years with no data inside the period: " + ", ".join(map(str, a["gaps"]))))
+        table([["Year", "Period end", "Currency / unit", "Version", "Nature", "Source", "Filing date"]] +
+              [[f"FY{s['fiscal_year']}", s["period_end"], f"{s['currency']} / {s['unit']}",
+                f"{s['version_no']} of {s['version_count']}", s["data_nature"], s["source_ref"], s["filing_date"] or "-"]
+               for s in a["periods"]],
+              [16 * mm, 22 * mm, 28 * mm, 18 * mm, 20 * mm, 140 * mm, 22 * mm], 0)
+
+        story.append(p("3. Financial statement summary", H2))
+        for key, title in (("balance_sheet", "Balance sheet"), ("profit_loss", "Profit and loss"),
+                           ("cash_flow", "Cash flow"), ("opening", "Explicit opening balances")):
+            rows = [r for r in a["statements"] if r["statement"] == key]
+            if not rows:
+                continue
+            story.append(p(title, H3))
+
+            def line(r, y):
+                v = r["values"][y]
+                if v["value"] is None:
+                    return {"missing": "Missing", "not_applicable": "Not applicable",
+                            "not_meaningful": "Not meaningful"}[v["status"]]
+                text = money(v["value"]) if r["kind"] == "money" else plain(v["value"])
+                return text + (" (e)" if v["status"] == "estimated" else "")
+            year_table("Line item", lambda ch: [[r["label"]] + [line(r, y) for y in ch] for r in rows])
+
+        sections = [("4. Historical revenue and profit trends", ("D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08")),
+                    ("5. Liquidity analysis", "liquidity"), ("6. Profitability analysis", "profitability"),
+                    ("7. Debt and solvency analysis", "leverage"), ("8. Operational efficiency", "efficiency")]
+        for title, which in sections:
+            story.append(p(title, H2))
+            metric_section(which)
+
+        story.append(p("9. Growth analysis", H2))
+        table([["Metric", "Period", "CAGR", "Explanation"]] +
+              [[f"{r['formula_id']}  {r['name']}", f"FY{r['start_year']}-FY{r['fiscal_year']}", r["display"],
+                r["reason"] or "; ".join(r["warnings"])] for r in a["growth"]],
+              [60 * mm, 35 * mm, 25 * mm, 145 * mm], 0)
+        story.append(p("10. Cash flow analysis", H2))
+        metric_section(("D09", "D10", "FCF", "F63", "F64", "F65", "F66", "F67", "F68", "F69"))
+
+        story.append(p("11. Basic valuation", H2))
+        m = a["market"]
+        story.append(p(f"Market data dated {m['as_of']} ({m['source']}); financials FY{a['valuation_year']}."
+                       if m else "No market data entered."))
+        if m and m["expected_eps"]:
+            story.append(p(f"ASSUMPTION: expected EPS {m['expected_eps']} ({m['expected_eps_label']}) is an estimate, "
+                           "not reported data."))
+        def valued(r):
+            suffix = f" ({r['currency']} {a['display_unit']})" if r["unit"] == "currency" and r["value"] is not None else ""
+            return cell(r) + suffix
+
+        table([["Metric", "Result", "Explanation"]] +
+              [[f"{r['formula_id']}  {r['name']}", valued(r), r["reason"] or "; ".join(r["warnings"])]
+               for r in a["valuation"]], [60 * mm, 55 * mm, 150 * mm], 0)
+
+    story.append(p("12. Risk indicators", H2))
+    if not a["risks"]:
+        story.append(p("No rule was triggered on the available data. This does not mean there is no risk."))
+    for w in a["risks"]:
+        story.append(p(f"[{w['rule_id']}] {w['title']} ({', '.join('FY' + str(y) for y in w['years'])})", H3))
+        figures = "; ".join(f"{f['name']} FY{f['fiscal_year']}: " + (
+            money(f["value"]) if f["unit"] == "currency" and f["value"] is not None else f["display"]) for f in w["figures"])
+        sources = "; ".join(f"FY{s['fiscal_year']} v{s['version_no']}: {s['source_ref']}" for s in w["sources"])
+        for label, text in (("Detected", w["detected"]), ("Figures", figures), ("Why it may matter", w["why"]),
+                            ("Limitations", w["limitations"]), ("Sources", sources)):
+            story.append(p(f"{label}: {text}"))
+    if a["risks_not_evaluated"]:
+        story.append(p("Rules that could not be evaluated", H3))
+        table([["Rule", "Years", "Reason"]] + [[s["rule_id"], ", ".join(map(str, s["years"])), s["reason"]]
+                                               for s in a["risks_not_evaluated"]], [18 * mm, 30 * mm, 217 * mm], 0)
+
+    story.append(p("13. Missing data", H2))
+    table([["Year", "Fields not recorded"]] +
+          [[f"FY{x['fiscal_year']}", ", ".join(f["label"] for f in x["fields"]) or "None"] for x in a["missing_data"]],
+          [18 * mm, 247 * mm], 0)
+    unavailable = [r for m in a["metrics"] for r in m["results"].values() if r["status"] != "ok"] + [
+        r for r in a["growth"] + a["valuation"] if r["status"] != "ok"]
+    if unavailable:
+        story.append(p("Results shown as N/A or N/M", H3))
+        table([["Formula", "Year", "Result", "Reason"]] + [[r["formula_id"], str(r["fiscal_year"]), r["display"],
+                                                           r["reason"]] for r in unavailable],
+              [18 * mm, 16 * mm, 16 * mm, 215 * mm], 0)
+
+    story.append(p("14. Calculation assumptions", H2))
+    table([["Assumption", "Applies to"]] + [[x["text"], ", ".join(x["formulas"])] for x in a["assumptions"]],
+          [185 * mm, 80 * mm], 0)
+    story.append(p("15. Methodology limitations", H2))
+    for item in a["methodology_limitations"]:
+        story.append(p("- " + item))
+
+    story.append(p("Appendix: calculation trace", H2))
+    story.append(p("Inputs and result of every figure above. Input amounts are in " + money_label +
+                   "; source documents are listed in section 2."))
+    results = [m["results"][y] for m in a["metrics"] for y in years] + a["growth"] + a["valuation"]
+    story.append(p("Formula definitions", H3))
+    seen = {}
+    for r in results:
+        seen.setdefault(r["formula_id"], r)
+    table([["ID", "Name", "Expression", "Version"]] + [[k, r["name"], r["expression"], r["formula_version"]]
+                                                       for k, r in seen.items()],
+          [14 * mm, 55 * mm, 181 * mm, 15 * mm], 0)
+
+    def inputs(r):
+        parts = []
+        for i in r["inputs"]:
+            if i["value"] is None:
+                v = i["status"].replace("_", " ")
+            else:
+                v = money(i["value"]) if i["unit"] == "currency" else plain(i["value"])
+            src = i["source"]
+            ref = f"FY{i['fiscal_year']} v{src.get('version_no')}" if "version_no" in src else f"market {src.get('as_of')}"
+            parts.append(f"{i['label']} [{ref}] = {v}")
+        return "; ".join(parts) + (f". Method: {r['method']}" if r["method"] else "") + (
+            ". Warnings: " + "; ".join(r["warnings"]) if r["warnings"] else "")
+
+    table([["ID", "Year", "Inputs", "Result"]] + [[r["formula_id"], str(r["fiscal_year"]), inputs(r), cell(r)]
+                                                  for r in results if r["inputs"]],
+          [14 * mm, 14 * mm, 207 * mm, 30 * mm], 0)
+
+    def footer(canvas, doc):
+        canvas.setFont(body, 6.5)
+        canvas.drawString(14 * mm, 8 * mm, f"{company['name']} | decision support only, not investment advice")
+        canvas.drawRightString(283 * mm, 8 * mm, f"Page {doc.page}")
+
+    buf = io.BytesIO()
+    SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=14 * mm, rightMargin=14 * mm, topMargin=12 * mm,
+                      bottomMargin=14 * mm, title=f"{company['name']} analysis report").build(
+        story, onFirstPage=footer, onLaterPages=footer)
+    return buf.getvalue()
