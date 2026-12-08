@@ -4,7 +4,6 @@ import { query, useApi } from "../api";
 import { Controls, useSelection } from "../components/AnalysisControls";
 import { SeriesChart } from "../components/Charts";
 import { RiskList } from "../components/RiskList";
-import { Scores } from "../components/Scores";
 import { TraceDrawer, Value } from "../components/Trace";
 import { Badge, Card, CompanyNav, Loading, Notice, Page, SampleBadge, Table, Tabs } from "../components/ui";
 import { CATEGORY_LABELS, money, num, title, unitLabel, when, yearHead, type MoneyFmt } from "../format";
@@ -13,7 +12,7 @@ import type { Analysis as Data, CompareRow, Metric, Result } from "../types";
 type Open = (r: Result) => void;
 interface P { a: Data; fmt: MoneyFmt; onOpen: Open }
 const TABS: [string, string][] = [["ratios", "Ratios"], ["trends", "Trends"], ["compare", "Compare years"], ["valuation", "Valuation"],
-  ["scores", "Scores and DuPont"], ["risks", "Risk indicators"], ["missing", "Missing data"], ["history", "Change history"]];
+  ["risks", "Risk indicators"], ["missing", "Missing data"], ["history", "Change history"]];
 
 export function MetricTable({ a, metrics, fmt, onOpen, charts = true }: P & { metrics: Metric[]; charts?: boolean }) {
   const [expanded, setExpanded] = useState<string>();
@@ -40,16 +39,13 @@ export function MetricTable({ a, metrics, fmt, onOpen, charts = true }: P & { me
 
 function Ratios(p: P) {
   const [cat, setCat] = useState("liquidity");
-  const cats = ["statement", "liquidity", "profitability", "leverage", "efficiency", "growth", "cashflow", "earnings_quality", "shareholder"];
+  const cats = ["statement", "liquidity", "profitability", "leverage", "efficiency", "growth", "cashflow"];
   return (
     <Card>
       <Tabs tabs={cats.map((c) => [c, CATEGORY_LABELS[c]] as [string, string])} value={cat} onChange={setCat} />
       {cat === "growth" ? <Growth {...p} /> : <>
         <MetricTable {...p} metrics={p.a.metrics.filter((m) => m.category === cat)} />
         <p className="small muted">Select a value for its formula, inputs and sources. Select a metric name for its trend. <sup>e</sup> uses estimates · <sup className="flag">!</sup> has warnings · N/A not available · N/M not meaningful.</p>
-        {cat === "earnings_quality" && <p className="small muted">A positive Sloan accruals ratio means reported earnings exceed operating cash flow. F10 is the same measure as F8 and is not shown twice.</p>}
-        {cat === "shareholder" && <p className="small muted">Payout, retention and sustainable growth are not shown when net income is zero or negative. The sustainable growth rate uses closing equity (Higgins form) and is not a forecast.</p>}
-        {cat === "profitability" && <p className="small muted">Incremental ROIC compares the change in NOPAT with the change in invested capital over a window set per company (Edit company). <sup className="flag">?</sup> marks a low-confidence result.</p>}
         {cat === "efficiency" && <p className="small muted">Receivables measures use Revenue as a proxy for Credit Sales. A lower or negative cash conversion cycle is not automatically better or worse.</p>}
       </>}
     </Card>
@@ -234,7 +230,6 @@ export default function Analysis() {
           {tab === "trends" && <Trends {...props} />}
           {tab === "compare" && <Compare {...props} id={id} view={s.params.get("view")} />}
           {tab === "valuation" && <Valuation {...props} id={id} s={s} />}
-          {tab === "scores" && <Scores {...props} />}
           {tab === "risks" && <Card title={`Risk indicators, ${title(a.basis).toLowerCase()} FY${a.years[0]}–FY${a.years.at(-1)}`}>
             <RiskList risks={a.risks} fmt={s.fmt} onOpen={setOpen} />
             {a.risks_not_evaluated.length > 0 && <details><summary>{a.risks_not_evaluated.length} rule check(s) could not be evaluated</summary>

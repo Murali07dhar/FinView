@@ -17,11 +17,8 @@
 | Samples | 8 fictional companies covering every required profile |
 | V1.1 | Per-measure profitability indicators (R07 split); de-duplicated "could not be evaluated" table; "none issued, confirmed by user" for preference share capital; F67 and F68 on average balances (D1); debt-like and customer-funded items as separate disclosure lines with a current-liabilities reconciliation; structured classification (sub-industry list, listing, exchange, manufacturer flag, segment mix); report privacy (no email by default, optional "prepared by"); sector caveat notes in section 15; decision cross-reference table (partly complete). Details and verification: V1_1_CHANGES.md |
 
-| V2 (partial) | Altman Z'' and Z, Piotroski F-Score, Beneish M-Score, DuPont three- and five-factor with exact reconciliation, score panels with plain-language drivers, F8, F9 (F10 alias), F19 incremental ROIC, F76 to F79, ROIC-under-loss setting. Details and what is NOT built: V2_CHANGES.md |
-
 ## Not completed
-- V2 remainder: F24, F28, F38, F39, F44 to F46, F52 to F54, F56, F57, F61, F62 (methodology document needed) and the V2.2 governance module.
-- Everything listed for later versions (DCF, peers, banking, AI
+- Everything listed for future versions (distress and earnings-quality scores, DuPont, DCF, peers, banking, AI
   extraction and so on): deliberately not built, with no placeholders.
 - Production deployment (hosting, TLS, backups) and the items in LIMITATIONS.md.
 
@@ -56,13 +53,3 @@
 - Not performed here: the independent spreadsheet reconciliation, the analyst walk-through of a real company against its
   filing, and the Titan golden-file regeneration (definition-of-done items 2, 3 for Titan, and 5). Items 1, 3 (for the eight
   fictional samples) and 4 and 6 were.
-
-## V2 (2026-12-08)
-- Built V2.0 (2.0.1 to 2.0.7) and the well-defined part of V2.1. Engine 2.0.0, migration 0004. Full backend suite: 1,050 passed
-  (895 before). Golden comparison on the eight samples: 1,686 existing results identical in every field including traces; 266 new
-  result rows. 25 deliberate defects: all caught (two test gaps found and closed). Frontend type check and build clean; browser
-  and PDF checked.
-- Owner decisions D4 to D8 recorded as pending with the conservative option built; builder choices B1 to B9 need review (DECISIONS.md).
-- Not performed here: independent spreadsheet reconciliation, analyst walk-through of a real filing, Titan golden file. Not built:
-  see V2_CHANGES.md.
-- Sample companies now carry a manufacturer flag, listing status and exchange so that each Altman variant can be seen.

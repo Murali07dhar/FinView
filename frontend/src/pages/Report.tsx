@@ -9,7 +9,6 @@ import { Card, CompanyNav, Loading, Notice, Page, SampleBadge, Table } from "../
 import { money, num, title, unitLabel, yearHead } from "../format";
 import type { ClassificationLists, Result } from "../types";
 import { Disclosures } from "../components/Disclosures";
-import { ScorePanels } from "../components/Scores";
 import { MetricTable, MissingData } from "./Analysis";
 
 const Section = ({ n, name, children }: { n: number; name: string; children: ReactNode }) =>
@@ -28,7 +27,7 @@ export default function Report() {
   const fmt = s.fmt;
   const props = a && { a, fmt, onOpen: setOpen, charts: false };
   const table = (ids: string[] | string) => <MetricTable {...props!} metrics={a!.metrics.filter((m) => (Array.isArray(ids) ? ids.includes(m.id) : m.category === ids))} />;
-  const all: Result[] = a ? [...a.metrics.flatMap((m) => a.years.map((y) => m.results[y])), ...a.growth, ...a.valuation, ...a.scores.flatMap((s) => Object.values(s.results))] : [];
+  const all = a ? [...a.metrics.flatMap((m) => a.years.map((y) => m.results[y])), ...a.growth, ...a.valuation] : [];
   return (
     <Page title="Company Analysis Report" sub={<>{c.name} {c.is_sample && <SampleBadge />}</>}
       actions={<><button onClick={() => window.print()}>Print</button><a className="button primary" href={`/api/companies/${id}/report.pdf${s.qs}${(s.qs ? "&" : "?")}${new URLSearchParams({ ...(preparedBy.trim() ? { prepared_by: preparedBy.trim() } : {}), ...(withEmail ? { include_email: "true" } : {}) })}`}>Download PDF</a></>}>
@@ -72,11 +71,7 @@ export default function Report() {
             {table(["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08"])}
           </Section>
           <Section n={5} name="Liquidity analysis">{table("liquidity")}</Section>
-          <Section n={6} name="Profitability analysis">{table("profitability")}
-            <h3>Earnings quality and cash conversion</h3>{table(["F8", "F9"])}
-            <h3>Shares and payout</h3>{table("shareholder")}
-            <h3>DuPont decomposition of return on equity</h3>
-            <ScorePanels a={a} fmt={fmt} onOpen={setOpen} year={a.years.at(-1)!} kind="decomposition" /></Section>
+          <Section n={6} name="Profitability analysis">{table("profitability")}</Section>
           <Section n={7} name="Debt and solvency analysis">{table("leverage")}<Disclosures d={a.disclosures} years={a.years} fmt={fmt} /></Section>
           <Section n={8} name="Operational efficiency">{table("efficiency")}</Section>
           <Section n={9} name="Growth analysis">
@@ -91,10 +86,7 @@ export default function Report() {
               <tbody>{a.valuation.map((r) => <tr key={r.formula_id}><td>{r.name}</td><td className="n">{r.unit === "currency" && r.value ? `${money(r.value, { ...fmt, currency: r.currency })} (${r.currency} ${fmt.unit})` : r.display}</td><td>{r.reason ?? r.warnings.join("; ")}</td></tr>)}</tbody></Table>
           </Section>
         </>}
-        <Section n={12} name="Risk indicators"><RiskList risks={a.risks} fmt={fmt} onOpen={setOpen} />
-          {a.years.length > 0 && <><h3>Distress and earnings-quality scores</h3>
-            <p className="muted small">Published models shown with the inputs behind them. No composite number, no verdict beyond Altman's own zone names, and none of them is a finding of distress or fraud.</p>
-            <ScorePanels a={a} fmt={fmt} onOpen={setOpen} year={a.years.at(-1)!} kind="score" /></>}</Section>
+        <Section n={12} name="Risk indicators"><RiskList risks={a.risks} fmt={fmt} onOpen={setOpen} /></Section>
         <Section n={13} name="Missing data"><MissingData a={a} /></Section>
         <Section n={14} name="Calculation assumptions"><ul>{a.assumptions.map((x) => <li key={x.text}>{x.text} <span className="muted small">({x.formulas.join(", ")})</span></li>)}</ul></Section>
         <Section n={15} name="Methodology limitations"><ul>{a.methodology_limitations.map((x) => <li key={x}>{x}</li>)}</ul>

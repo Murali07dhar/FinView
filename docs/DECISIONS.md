@@ -132,38 +132,3 @@ Methodology decisions named in the Build Plan with no matching app number yet:
 | 14 | ROIC when pre-tax income is zero or negative | F18 returns N/A today (tested). Owner decision D8 in V2 |
 
 The app-side topics in the first two columns were copied from the decisions table at the top of this document.
-
-
-## V2 decisions and builder choices
-
-Owner decisions named in the Build Plan for V2. None has been decided; each is built as the plan's conservative option.
-
-| # | Decision | Built as | Where to change |
-|---|---|---|---|
-| D4 | Beneish cutoff | No default. Raw score only. If the owner sets `BENEISH_CUTOFF`, the panel states whether the score is above that cutoff and labels it the owner's setting | `config.py`, `scores.beneish` |
-| D5 | Piotroski presentation | Raw 0 to 9 with the extremes noted; no three-band labels. Fewer than nine evaluable signals reads "n pass, x of 9 evaluable" | `scores.piotroski` |
-| D6 | Altman Z' for private manufacturers | Out of scope. A private manufacturer shows N/A for both Z and Z'', with the reason | `scores.gate` |
-| D7 | Incremental ROIC window | Per-company setting; 3 years is a starting value, not a decision. Optional low-confidence threshold: none unless the user enters one | company settings |
-| D8 | ROIC when pre-tax income is zero or negative | Setting `na` (default, V1 behaviour) or `no_tax` (NOPAT = EBIT, no tax applied) | company settings |
-
-Builder choices that were not in the plan and need your review (each is a one-place change):
-
-| # | Choice | Why it matters |
-|---|---|---|
-| B1 | Formula IDs F76 to F79 were assigned to share-count change, payout, retention and Higgins sustainable growth, from the plan's description. The methodology document was not available to confirm them | If the methodology numbers them differently, rename in `formulas.py` |
-| B2 | Altman book equity (X4 of Z'') is parent-attributable equity, consistent with decision #28; minority interest is not added | Matters only for companies with large minority interest. D3 (equity basis) would change it |
-| B3 | A private manufacturer is NOT given Z'' (the plan lists Z'' for "non-manufacturers and non-public firms" but Z' for private manufacturers, which are out of scope). Z'' is therefore limited to non-manufacturers | Reading of an ambiguity in requirement 2.0.1 |
-| B4 | Piotroski ROA, asset turnover and leverage follow the published definitions (opening or average total assets), so P3, P5 and P9 need an opening balance for last year as well as this year. The plan's "two years required" is therefore three balance sheets for a full nine signals | Fewer evaluable signals in a short history; never scored as fails |
-| B5 | Piotroski leverage uses Long-Term Borrowings; share signal passes when the share count did not increase (splits and bonus issues are not adjusted, warned) | |
-| B6 | Beneish DEPI uses depreciation and amortisation; AQI treats current assets plus net PP&E as the hard assets | Documented in each result's assumptions |
-| B7 | DuPont uses parent-attributable net income and parent equity so it equals F16 exactly; on a consolidated basis the net margin therefore differs from F14, and the tax burden absorbs minority interest | Stated in the result's assumptions |
-| B8 | F19 uses closing invested capital in years t and t-n: (NOPAT[t] - NOPAT[t-n]) / (IC[t] - IC[t-n]) | The methodology may specify a lagged denominator |
-| B9 | F79 uses the Higgins form with ROE on closing equity; F8 uses the cash-flow approach to accruals | Both stated in the assumptions |
-
-Score coefficients and zone boundaries are as published (Altman Z'' 6.56, 3.26, 6.72, 1.05 and 1.10 / 2.60; Altman Z 1.2, 1.4, 3.3, 0.6,
-1.0 and 1.81 / 2.99; Beneish eight-variable model). They were entered from the published models and verified by hand-worked
-tests that use the same coefficients, so the tests do not independently prove the coefficients: please check them
-against the papers.
-
-Cross-reference (methodology decisions named for V2 in the Build Plan): 8 (Altman variants), 14 (ROIC under pre-tax loss, D8)
-are covered above. Other methodology numbers could not be mapped without the document.

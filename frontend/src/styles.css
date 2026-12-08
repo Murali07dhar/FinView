@@ -101,11 +101,3 @@ dl.facts dt { color: var(--muted); font-size: 12.5px; } dl.facts dd { margin: 0;
   .table-wrap { overflow: visible; } th, td { padding: 3px 5px; } table.compact th, table.compact td { font-size: 9.5px; }
   .value { border: 0; color: inherit; } th { background: #eee; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
-
-/* V2 score panels: neutral, no verdict colours */
-.score-panel { border-top: 1px solid var(--line, #d9dee7); padding-top: 12px; margin-top: 16px; }
-.score-panel:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
-.score-panel h3 { margin: 0 0 8px; }
-.score-figure { font-size: 1.05rem; margin: 8px 0; }
-.score-detail table { margin-bottom: 10px; }
-@media print { .score-panel { break-inside: avoid; } }

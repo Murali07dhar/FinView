@@ -8,12 +8,11 @@ from .numfmt import rounded
 from .formulas import INDUSTRY_BLOCKED, REGISTRY, evaluate
 from .model import Dataset, MarketData
 from .risk import evaluate_risks
-from .scores import evaluate_scores
 
 HISTORY_METRICS = ("D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "FCF")
 
 # Direction conventions implied by the V1 risk specification. Every other metric is context-dependent.
-HIGHER_IS_CONVENTIONALLY_BETTER = ("F3", "F11", "F12", "F13", "F14", "F15", "F16", "F17", "F18", "F25")   # F19 and the V2 ratios are context-dependent
+HIGHER_IS_CONVENTIONALLY_BETTER = ("F3", "F11", "F12", "F13", "F14", "F15", "F16", "F17", "F18", "F25")
 LOWER_IS_CONVENTIONALLY_BETTER = ("F22",)
 
 INDUSTRY_WARNING = ("This company is classified as a bank, NBFC or insurer. V1 targets non-financial operating "
@@ -88,7 +87,7 @@ def analyse(dataset: Dataset, start: int | None = None, end: int | None = None,
     all_years = dataset.years
     if not all_years:
         return {"basis": dataset.basis, "available_years": [], "years": [], "metrics": [], "growth": [],
-                "valuation": [], "scores": [], "market_checks": [], "risks": [], "risks_not_evaluated": [], "missing_data": [],
+                "valuation": [], "market_checks": [], "risks": [], "risks_not_evaluated": [], "missing_data": [],
                 "industry_warning": None, "gaps": [], "valuation_year": None,
                 "disclosures": {"debt_like": [], "current_liabilities": [], "debt_scope_note": ""}}
     end = end if end is not None else all_years[-1]
@@ -108,12 +107,11 @@ def analyse(dataset: Dataset, start: int | None = None, end: int | None = None,
                  if market and dataset.periods[y].period_end and dataset.periods[y].period_end <= market.as_of]
         valuation_year = ended[-1] if ended else years[-1]
     valuation = [evaluate(fid, dataset, valuation_year, market=market) for fid in ids("valuation")] if years else []
-    scores = evaluate_scores(dataset, years, market, valuation_year) if years else []
     risks, skipped = evaluate_risks(dataset, years)
     checks = market_checks(market, dataset.periods.get(valuation_year), dataset.settings.tolerances) if years else []
     return {
         "basis": dataset.basis, "available_years": all_years, "years": years, "metrics": metrics,
-        "growth": growth, "valuation": valuation, "scores": scores, "valuation_year": valuation_year, "market_checks": checks,
+        "growth": growth, "valuation": valuation, "valuation_year": valuation_year, "market_checks": checks,
         "risks": risks, "risks_not_evaluated": skipped, "missing_data": missing_data(dataset, years),
         "industry_warning": INDUSTRY_WARNING if dataset.settings.industry_class in INDUSTRY_BLOCKED else None,
         "gaps": [y for y in range(years[0], years[-1] + 1) if y not in dataset.periods] if years else [],

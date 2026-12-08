@@ -8,7 +8,6 @@ from finlens_engine import ENGINE_VERSION
 from finlens_engine.fields import BASES, DECLARATIONS, FIELD_MAP
 from finlens_engine.history import analyse
 from finlens_engine.formulas import REGISTRY
-from finlens_engine.scores import SCORES
 from finlens_engine.units import multiplier
 
 from ..integrity import snapshot_hash
@@ -35,9 +34,6 @@ def compute_outputs(db: Session, company: Company, basis: str):
         put(f"{r['formula_id']}|range", {**r})
     for r in result["valuation"]:
         put(f"{r['formula_id']}|valuation", r)
-    for sc in result["scores"]:
-        for year, r in sc["results"].items():
-            put(f"{sc['id']}|{year}", r)
     versions = {str(y): p.source["version_id"] for y, p in ds.periods.items()}
     if entry:
         versions["market"] = entry.id
@@ -130,7 +126,7 @@ def take_snapshot(db: Session, company: Company, user_email: str, trigger: str, 
                     continue
                 fid = key.split("|")[0]
                 changed.append({"key": key, "formula_id": fid,
-                                "name": REGISTRY[fid].name if fid in REGISTRY else SCORES[fid].name if fid in SCORES else fid,
+                                "name": REGISTRY[fid].name if fid in REGISTRY else fid,
                                 "fiscal_year": (b or a)["fiscal_year"], "before": a["display"],
                                 "after": b["display"] if b else "removed",
                                 "formula_version_before": a["version"],
@@ -145,8 +141,7 @@ def take_snapshot(db: Session, company: Company, user_email: str, trigger: str, 
 
 def ensure_formula_versions(db: Session, company: Company, basis: str, user_email: str) -> bool:
     previous = latest_snapshot(db, company.id, basis)
-    current = {**{k: f.version for k, f in REGISTRY.items()}, **{k: d.version for k, d in SCORES.items()}}
-    if previous and any(o["formula_id"] in current and current[o["formula_id"]] != o["version"]
+    if previous and any(o["formula_id"] in REGISTRY and REGISTRY[o["formula_id"]].version != o["version"]
                         for o in previous.outputs.values()):
         take_snapshot(db, company, user_email, "Formula definitions changed", bases=(basis,))
         return True

@@ -58,10 +58,6 @@ class Company(_Table, Base):
     eps_basis: Mapped[str] = mapped_column(String(8), default="diluted")
     ni_ocf_years: Mapped[int] = mapped_column(Integer, default=2)
     operating_margin_threshold_pp: Mapped[str | None] = mapped_column(String(20), nullable=True)
-    # V2 settings (owner decisions D7 and D8 pending; see docs/DECISIONS.md)
-    incremental_roic_years: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
-    incremental_roic_min_base_pct: Mapped[str | None] = mapped_column(String(20), nullable=True)
-    roic_loss_treatment: Mapped[str] = mapped_column(String(10), default="na", server_default="na")   # na | no_tax
     is_sample: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, onupdate=now)

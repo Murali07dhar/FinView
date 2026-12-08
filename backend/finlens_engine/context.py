@@ -35,24 +35,6 @@ class Context:
         self.problems: list[Unavailable] = []
         self.method: str | None = None
         self.estimated = False
-        self.low_confidence: list[str] = []
-
-    def absorb(self, other: "Context", problems: bool = True):
-        """Merge another context's trace into this one (used by results built from several years or parts)."""
-        for entry in other.inputs:
-            if entry not in self.inputs:
-                self.inputs.append(entry)
-        for entry in other.steps:
-            if entry not in self.steps:
-                self.steps.append(entry)
-        for a in other.assumptions:
-            self.assume(a)
-        for w in other.warnings:
-            self.warn(w)
-        if problems:
-            for pr in other.problems:
-                self.problem(pr.status, pr.code, pr.reason)
-        self.estimated = self.estimated or other.estimated
 
     # ---- bookkeeping -------------------------------------------------------
     def warn(self, msg: str):

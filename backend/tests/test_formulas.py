@@ -47,12 +47,8 @@ EXPECTED = {   # FY2024 (CAGR: FY2023 -> FY2025)
 }
 
 
-V2_FORMULAS = {"F8", "F9", "F19", "F76", "F77", "F78", "F79"}   # their matrix is in test_v2_formulas.py
-
-
 def test_every_registered_formula_has_an_expected_value():
-    assert set(EXPECTED) | V2_FORMULAS == set(REGISTRY)
-    assert not set(EXPECTED) & V2_FORMULAS
+    assert set(EXPECTED) == set(REGISTRY)
 
 
 @pytest.mark.parametrize("fid", sorted(EXPECTED))

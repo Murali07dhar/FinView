@@ -69,13 +69,8 @@ def engine_period(period: FinancialPeriod, v: DatasetVersion) -> Period:
 
 def company_settings(c: Company) -> CompanySettings:
     threshold = c.operating_margin_threshold_pp
-    floor = c.incremental_roic_min_base_pct
     return CompanySettings(c.industry_class, c.eps_basis, c.ni_ocf_years,
-                           Decimal(threshold) if threshold else None, settings.tolerances,
-                           manufacturer_flag=c.manufacturer_flag or "", listing_status=c.listing_status or "",
-                           incremental_roic_years=c.incremental_roic_years or 3,
-                           incremental_roic_min_base_pct=Decimal(floor) if floor else None,
-                           roic_loss_treatment=c.roic_loss_treatment or "na", beneish_cutoff=settings.beneish_cutoff)
+                           Decimal(threshold) if threshold else None, settings.tolerances)
 
 
 def load_dataset(db: Session, company: Company, basis: str, view: str = "latest") -> tuple[Dataset, list[str]]:

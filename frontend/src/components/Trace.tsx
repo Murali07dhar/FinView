@@ -26,7 +26,6 @@ export function TraceBody({ result: r, fmt }: { result: Result; fmt: MoneyFmt })
         <strong>{show(r, f)}</strong>
         <span>{r.unit === "currency" ? unitLabel(f) : title(r.unit)}</span>
         {r.estimated && <Badge tone="est">Uses estimates</Badge>}
-        {r.low_confidence && <Badge tone="est">Low confidence</Badge>}
       </div>
       {r.reason && <Notice kind="warn">{r.status === "nm" ? "Not meaningful" : "Not available"}: {r.reason}</Notice>}
       {r.warnings.map((w) => <Notice key={w} kind="warn">{w}</Notice>)}
@@ -35,8 +34,6 @@ export function TraceBody({ result: r, fmt }: { result: Result; fmt: MoneyFmt })
         <dt>Financial year</dt><dd>{r.start_year ? `FY${r.start_year} to FY${r.fiscal_year}` : r.fiscal_year ? `FY${r.fiscal_year}` : "—"}</dd>
         <dt>Reporting basis</dt><dd>{title(r.basis)}</dd>
         {r.method && <><dt>Method used</dt><dd>{r.method}</dd></>}
-        {r.variant && <><dt>Variant</dt><dd>{r.variant}</dd></>}
-        {r.citation && <><dt>Published model</dt><dd>{r.citation}</dd></>}
       </dl>
       <h3>Inputs <small>({unitLabel(f)} for monetary values)</small></h3>
       {r.inputs.length === 0 ? <p className="muted">No inputs were resolved.</p> : (
@@ -84,7 +81,6 @@ export function Value({ r, fmt, onOpen }: { r: Result; fmt: MoneyFmt; onOpen: (r
       title={r.reason ?? (r.warnings.join("; ") || "Show calculation")}>
       {show(r, fmt)}
       {r.estimated && r.status === "ok" && <sup aria-label="estimated">e</sup>}
-      {r.low_confidence && r.status === "ok" && <sup className="flag" aria-label="low confidence">?</sup>}
       {r.warnings.length > 0 && <sup className="flag" aria-label="has warnings">!</sup>}
     </button>
   );

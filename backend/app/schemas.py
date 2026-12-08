@@ -59,10 +59,6 @@ class CompanyIn(Strict):
     eps_basis: Literal["diluted", "basic"] = "diluted"
     ni_ocf_years: int = Field(default=2, ge=1, le=10)
     operating_margin_threshold_pp: str | None = None
-    # V2 settings
-    incremental_roic_years: int = Field(default=3, ge=1, le=10)
-    incremental_roic_min_base_pct: str | None = None
-    roic_loss_treatment: Literal["na", "no_tax"] = "na"
     # V1.1 structured classification. All optional so that existing companies stay valid.
     sub_industry: str = Field(default="", max_length=120)
     exchange: str = Field(default="", max_length=60)
@@ -116,16 +112,6 @@ class CompanyIn(Strict):
         d = parse_amount(v)
         if not 0 < d <= 1000:
             raise ValueError("Threshold must be a positive number of percentage points")
-        return str(d)
-
-    @field_validator("incremental_roic_min_base_pct")
-    @classmethod
-    def min_base(cls, v):
-        if v in (None, ""):
-            return None
-        d = parse_amount(v)
-        if not 0 < d <= 1000:
-            raise ValueError("The threshold must be a positive percentage of starting invested capital")
         return str(d)
 
     @model_validator(mode="after")

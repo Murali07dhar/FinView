@@ -8,7 +8,6 @@ const EMPTY = {
   name: "", industry: "", sector: "", industry_class: "", country: "", currency: "", fye_month: "", fye_day: "",
   ticker: "", description: "", reporting_basis: "", eps_basis: "diluted", ni_ocf_years: "2", operating_margin_threshold_pp: "",
   sub_industry: "", exchange: "", listing_status: "", manufacturer_flag: "", sector_notes: "",
-  incremental_roic_years: "3", incremental_roic_min_base_pct: "", roic_loss_treatment: "na",
 };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -46,7 +45,6 @@ export default function CompanyForm() {
         e.preventDefault(); setBusy(true); setError(""); setErrors({});
         const body = { ...form, fye_month: Number(form.fye_month), fye_day: Number(form.fye_day), ni_ocf_years: Number(form.ni_ocf_years),
           operating_margin_threshold_pp: form.operating_margin_threshold_pp || null,
-          incremental_roic_years: Number(form.incremental_roic_years), incremental_roic_min_base_pct: form.incremental_roic_min_base_pct || null,
           segment_mix: segments.filter((s) => s.name.trim() || s.share_percent.trim()) };
         api<Company>(id ? `/companies/${id}` : "/companies", id ? "PUT" : "POST", body).then(
           (c) => navigate(id ? `/companies/${c.id}` : `/statements/${c.id}`),
@@ -90,7 +88,7 @@ export default function CompanyForm() {
               <select {...bind("listing_status")}><option value="">Not stated</option>{lists && Object.entries(lists.listing_statuses).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
             </Field>
             <Field label="Exchange" error={errors.exchange} hint="For example NSE, BSE, NYSE. Leave blank if unlisted."><input maxLength={60} {...bind("exchange")} /></Field>
-            <Field label="Manufacturer?" error={errors.manufacturer_flag} hint="With the listing status, decides which Altman variant applies. Never guessed: if blank, the Altman score says it cannot be chosen.">
+            <Field label="Manufacturer?" error={errors.manufacturer_flag} hint="Decides which Altman variant applies in a later version.">
               <select {...bind("manufacturer_flag")}><option value="">Not stated</option>{lists && Object.entries(lists.manufacturer_flags).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
             </Field>
           </div>
@@ -119,14 +117,6 @@ export default function CompanyForm() {
             <Field label="Years that make 'net income consistently exceeds OCF'"><input type="number" min={1} max={10} {...bind("ni_ocf_years")} /></Field>
             <Field label="Operating-margin decline threshold (percentage points)" error={errors.operating_margin_threshold_pp}
               hint="Optional. Blank: every decline is described, none is labelled significant."><input inputMode="decimal" {...bind("operating_margin_threshold_pp")} /></Field>
-            <Field label="Incremental ROIC window (years)" error={errors.incremental_roic_years}
-              hint="Compares year t with year t minus this many years. Owner decision D7 is pending: 3 is a starting value."><input type="number" min={1} max={10} {...bind("incremental_roic_years")} /></Field>
-            <Field label="Incremental ROIC: flag as low confidence below this change in invested capital (% of starting capital)" error={errors.incremental_roic_min_base_pct}
-              hint="Optional. Blank: only a zero or falling invested capital is flagged. No threshold is assumed."><input inputMode="decimal" {...bind("incremental_roic_min_base_pct")} /></Field>
-            <Field label="ROIC when pre-tax income is zero or negative" error={errors.roic_loss_treatment}
-              hint="Owner decision D8 is pending, so the default is N/A. The alternative applies no tax (NOPAT = EBIT); no statutory rate is ever assumed.">
-              <select {...bind("roic_loss_treatment")}><option value="na">Not available (default)</option><option value="no_tax">NOPAT equals EBIT, no tax applied</option></select>
-            </Field>
           </div>
         </Card>
         {error && <Notice kind="error">{error}</Notice>}

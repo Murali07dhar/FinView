@@ -36,9 +36,6 @@ class Settings:
             abs_units=d("TOLERANCE_ABS_UNITS", "1"), identity_rel=d("TOLERANCE_IDENTITY_REL", "0.005"),
             ebit_rel=d("TOLERANCE_EBIT_REL", "0.02"), market_cap_rel=d("TOLERANCE_MARKET_CAP_REL", "0.10"),
             eps_rel=d("TOLERANCE_EPS_REL", "0.05"))
-        # Decision D4: no default. The Beneish M-Score is shown raw until the owner sets a cutoff here.
-        cutoff = os.environ.get("BENEISH_CUTOFF", "").strip()
-        self.beneish_cutoff = Decimal(cutoff) if cutoff else None
         self.frontend_dist = Path(os.environ.get("FRONTEND_DIST") or BACKEND_DIR.parent / "frontend" / "dist")
 
 

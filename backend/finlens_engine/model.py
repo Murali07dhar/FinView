@@ -51,13 +51,6 @@ class CompanySettings:
     ni_ocf_years: int = 2                     # consecutive years for "consistently"
     operating_margin_threshold_pp: Decimal | None = None
     tolerances: Tolerances = DEFAULT          # data-quality cross-check tolerances
-    # ---- V2 ----
-    manufacturer_flag: str = ""               # manufacturer | non_manufacturer | "" (not stated; never inferred)
-    listing_status: str = ""                  # listed | unlisted | delisted | "" (not stated; never inferred)
-    incremental_roic_years: int = 3           # D7 (pending): window n for F19
-    incremental_roic_min_base_pct: Decimal | None = None   # optional user threshold for the F19 low-confidence flag
-    roic_loss_treatment: str = "na"           # D8 (pending): na | no_tax  (ROIC when pre-tax income <= 0)
-    beneish_cutoff: Decimal | None = None     # D4: no default. Raw score only until the owner sets one
 
 
 class Dataset:

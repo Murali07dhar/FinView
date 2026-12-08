@@ -9,7 +9,6 @@ export interface Company {
   archived_at?: string | null; archived_by?: string | null;
   sub_industry: string; exchange: string; listing_status: string; manufacturer_flag: string;
   segment_mix: Segment[]; sector_notes: string; sub_industry_unlisted: boolean;
-  incremental_roic_years: number; incremental_roic_min_base_pct: string | null; roic_loss_treatment: "na" | "no_tax";
 }
 export interface Segment { name: string; share_percent: string }
 export interface ClassificationLists {
@@ -45,29 +44,8 @@ export interface Result {
   value: string | null; display: string; reason: string | null; estimated: boolean; method: string | null;
   inputs: Input[]; steps: { label: string; expression: string; value: string; unit: string }[];
   assumptions: string[]; warnings: string[];
-  low_confidence?: boolean; low_confidence_reasons?: string[]; citation?: string; variant?: string;
 }
 export type Metric = FormulaMeta & { results: Record<string, Result> };
-
-export interface ScoreComponent {
-  id: string; label: string; formula: string; unit: string; status: string; reason: string | null;
-  value: string | null; weight: string | null; contribution: string | null;
-}
-export interface PiotroskiSignal {
-  id: string; name: string; rule: string; status: "pass" | "fail" | "not_evaluable"; detail: string | null; reason: string | null;
-  values: { label: string; value: string | null; unit: string }[];
-}
-export interface ScoreResult extends Result {
-  kind: "score" | "decomposition"; variant: string; gated: boolean; withheld: boolean; citation: string;
-  components: ScoreComponent[]; signals: PiotroskiSignal[]; zone: null | { name: string; lower: string; upper: string; source: string };
-  reconciliation: null | { statement: string; exact: boolean; net_income: string; average_equity: string; average_total_assets: string; roe_percent: string; residual: string };
-  cutoff: null | { value: string; relation: string; note: string }; extreme_note: string | null;
-  evaluable: number | null; passed: number | null; driver: string | null;
-}
-export interface ScoreSet {
-  id: string; name: string; kind: "score" | "decomposition"; variant: string; unit: string; expression: string; inputs: string[];
-  edge_cases: string; citation: string; version: string; assumptions: string[]; results: Record<string, ScoreResult>;
-}
 
 export interface Risk {
   rule_id: string; title: string; type: string; years: number[]; detected: string; figures: Result[]; why: string;
@@ -87,7 +65,7 @@ export interface PeriodInfo extends Source {
 }
 export interface Analysis {
   basis: Basis; view: string; available_years: number[]; years: number[]; gaps: number[]; notices: string[];
-  engine_version: string; metrics: Metric[]; growth: Result[]; valuation: Result[]; scores: ScoreSet[]; valuation_year: number | null;
+  engine_version: string; metrics: Metric[]; growth: Result[]; valuation: Result[]; valuation_year: number | null;
   market_checks: { code: string; level: string; message: string }[];
   risks: Risk[]; risks_not_evaluated: { rule_id: string; years: number[]; reason: string }[];
   missing_data: { fiscal_year: number; fields: { key: string; label: string }[] }[];

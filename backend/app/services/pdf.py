@@ -130,51 +130,6 @@ def render_pdf(company: dict, a: dict, prepared_by: str = "", email: str = "") -
             for n in r["notes"]:
                 story.append(p(f"FY{r['fiscal_year']}: {n}", SMALL))
 
-
-    def score_cell(r):
-        if r["status"] != "ok":
-            return r["display"]
-        zone = f" - {r['zone']['name']}" if r.get("zone") else ""
-        return r["display"] + zone + (" *" if r["warnings"] else "")
-
-    def score_table(sc):
-        year_table(sc["name"], lambda ch: [[sc["variant"]] + [score_cell(sc["results"][y]) for y in ch]])
-
-    def score_detail(sc, y):
-        r = sc["results"][y]
-        if r["status"] != "ok":
-            story.append(p(f"{sc['name']} FY{y}: {r['display']}. {r['reason']}", SMALL))
-            return
-        story.append(p(f"{sc['name']}, FY{y}: {r['display']}" + (f" ({r['zone']['name']}; published boundaries "
-                       f"{r['zone']['lower']} and {r['zone']['upper']})" if r.get("zone") else ""), H3))
-        if r["components"]:
-            def comp(c):
-                if c["value"] is None:
-                    return "N/A: " + (c["reason"] or "")
-                unit = "%" if c["unit"] == "percent" else ""
-                return fixed(Decimal(c["value"]), 4) + unit
-            table([["Component", "Definition", "Value", "Weight", "Contribution"]] +
-                  [[f"{c['id']}  {c['label']}", c["formula"], comp(c), c["weight"] or "-",
-                    fixed(Decimal(c["contribution"]), 4) if c["contribution"] else "-"]
-                   for c in r["components"]], [55 * mm, 100 * mm, 45 * mm, 25 * mm, 40 * mm], 0)
-        if r["signals"]:
-            table([["Signal", "Rule", "Result", "Inputs / reason"]] +
-                  [[f"{x['id']}  {x['name']}", x["rule"], x["status"].replace("_", " "), x["detail"] or x["reason"]]
-                   for x in r["signals"]], [50 * mm, 80 * mm, 22 * mm, 113 * mm], 0)
-        if r.get("reconciliation"):
-            rc = r["reconciliation"]
-            story.append(p(f"Reconciliation: the factors multiply to net income {plain(rc['net_income'])} / average equity "
-                           f"{plain(rc['average_equity'])} = ROE {fixed(Decimal(rc['roe_percent']), 4)}%. Residual: {rc['residual']}."))
-        for note in (r.get("extreme_note"),):
-            if note:
-                story.append(p(note))
-        if r.get("cutoff"):
-            story.append(p(f"Cutoff set by the owner: {r['cutoff']['value']}; the score is {r['cutoff']['relation']} it. "
-                           + r["cutoff"]["note"]))
-        if r.get("driver"):
-            story.append(p("What moved: " + r["driver"]))
-        story.append(p("Source and limits: " + r["citation"], SMALL))
-
     story += [p(f"{company['name']}: company analysis report", H1)]
     if company["is_sample"]:
         story.append(p("FICTIONAL SAMPLE COMPANY. All figures are synthetic.", H3))
@@ -241,16 +196,6 @@ def render_pdf(company: dict, a: dict, prepared_by: str = "", email: str = "") -
             metric_section(which)
             if which == "leverage":
                 disclosure_tables()
-            if which == "profitability":
-                story.append(p("Earnings quality and cash conversion", H3))
-                metric_section(("F8", "F9"))
-                story.append(p("Shares and payout", H3))
-                metric_section("shareholder")
-                story.append(p("DuPont decomposition of return on equity (parent-attributable, average balances)", H3))
-                for sc in a["scores"]:
-                    if sc["kind"] == "decomposition":
-                        score_table(sc)
-                        score_detail(sc, years[-1])
 
         story.append(p("9. Growth analysis", H2))
         table([["Metric", "Period", "CAGR", "Explanation"]] +
@@ -296,21 +241,11 @@ def render_pdf(company: dict, a: dict, prepared_by: str = "", email: str = "") -
         table([["Rule", "Years", "Reason"]] + [[s["rule_id"], ", ".join(map(str, s["years"])), s["reason"]]
                                                for s in a["risks_not_evaluated"]], [18 * mm, 30 * mm, 217 * mm], 0)
 
-    story.append(p("Distress and earnings-quality scores", H3))
-    story.append(p("Published models shown with the inputs behind them. There is no composite or blended number, no band or "
-                   "verdict beyond Altman's own published zone names, and none of them is a finding of distress or fraud."))
-    if years:
-        for sc in a["scores"]:
-            if sc["kind"] == "score":
-                score_table(sc)
-                score_detail(sc, years[-1])
-
     story.append(p("13. Missing data", H2))
     table([["Year", "Fields not recorded"]] +
           [[f"FY{x['fiscal_year']}", ", ".join(f["label"] for f in x["fields"]) or "None"] for x in a["missing_data"]],
           [18 * mm, 247 * mm], 0)
     unavailable = [r for m in a["metrics"] for r in m["results"].values() if r["status"] != "ok"] + [
-        r for sc in a["scores"] for r in sc["results"].values() if r["status"] != "ok" and not r.get("gated")] + [
         r for r in a["growth"] + a["valuation"] if r["status"] != "ok"]
     if unavailable:
         story.append(p("Results shown as N/A or N/M", H3))
@@ -333,8 +268,7 @@ def render_pdf(company: dict, a: dict, prepared_by: str = "", email: str = "") -
     story.append(p("Appendix: calculation trace", H2))
     story.append(p("Inputs and result of every figure above. Input amounts are in " + money_label +
                    "; source documents are listed in section 2."))
-    results = ([m["results"][y] for m in a["metrics"] for y in years] + a["growth"] + a["valuation"]
-               + [r for sc in a["scores"] for r in sc["results"].values()])
+    results = [m["results"][y] for m in a["metrics"] for y in years] + a["growth"] + a["valuation"]
     story.append(p("Formula definitions", H3))
     seen = {}
     for r in results:

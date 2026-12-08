@@ -35,8 +35,7 @@ def company_out(db: Session, c: Company) -> dict:
     fields = ("id", "name", "industry", "sector", "industry_class", "country", "currency", "fye_month", "fye_day",
               "ticker", "description", "reporting_basis", "eps_basis", "ni_ocf_years",
               "operating_margin_threshold_pp", "is_sample", "sub_industry", "exchange", "listing_status",
-              "manufacturer_flag", "segment_mix", "sector_notes", "incremental_roic_years",
-              "incremental_roic_min_base_pct", "roic_loss_treatment")
+              "manufacturer_flag", "segment_mix", "sector_notes")
     out = {k: getattr(c, k) for k in fields}
     hint = f"{c.industry} {c.sector}".lower()
     out["classification_hint"] = (

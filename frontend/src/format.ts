@@ -32,6 +32,5 @@ export const groupNumbers = (expr: string, currency: string) =>
 
 export const CATEGORY_LABELS: Record<string, string> = {
   statement: "Statement figures", liquidity: "Liquidity", profitability: "Profitability", leverage: "Leverage",
-  efficiency: "Operational efficiency", growth: "Growth", cashflow: "Cash flow", earnings_quality: "Earnings quality",
-  shareholder: "Shares and payout", valuation: "Valuation",
+  efficiency: "Operational efficiency", growth: "Growth", cashflow: "Cash flow", valuation: "Valuation",
 };

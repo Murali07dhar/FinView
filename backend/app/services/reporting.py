@@ -14,7 +14,7 @@ from .datasets import VIEWS, load_dataset
 from .market import latest_market, to_engine
 
 LIMITATIONS = [
-    "Analytical decision support only. It makes no investment recommendation and computes no composite or blended score.",
+    "Analytical decision support only. It makes no investment recommendation and computes no composite score.",
     "Designed for non-financial operating companies; ratios are withheld for banks, NBFCs and insurers.",
     "Figures are as entered or imported. The application does not verify them against filings.",
     "Total Debt covers borrowings only. Lease liabilities and debt-like items (customer advances, deposit schemes, gold on lease, other financial liabilities) are stored and shown separately but excluded.",
@@ -23,8 +23,6 @@ LIMITATIONS = [
     "EPS is not adjusted by the application for share splits or bonus issues.",
     "No inflation, currency translation, peer or industry benchmarking is performed.",
     "Risk indicators are descriptive rules without approved thresholds; they are not findings of distress or fraud.",
-    "Altman, Piotroski and Beneish scores are published models shown with the inputs behind them. They were fitted elsewhere, are not re-estimated for this company, sector or market, and are not findings of distress or fraud. Beneish is shown raw until the owner sets a cutoff; Piotroski is shown as a raw count of signals.",
-    "DuPont factors multiply exactly to return on equity on parent-attributable earnings and average equity; they describe what moved, not why.",
 ]
 
 
@@ -64,8 +62,7 @@ def build_analysis(db: Session, company: Company, basis: str | None = None, view
             statements.append({"key": f.key, "label": f.label, "statement": f.statement, "section": f.section,
                                "kind": f.kind, "values": row})
 
-    every = ([r for m in result["metrics"] for r in m["results"].values()] + result["growth"] + result["valuation"]
-             + [r for sc in result["scores"] for r in sc["results"].values()])
+    every = [r for m in result["metrics"] for r in m["results"].values()] + result["growth"] + result["valuation"]
     assumptions = sorted({(r["formula_id"], a) for r in every for a in r["assumptions"]
                           if not a.startswith(("Opening ", "FY", "Market data dated", "Total Debt"))
                           and " compared between " not in a})

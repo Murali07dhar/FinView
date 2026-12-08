@@ -249,134 +249,31 @@ def f17(c):
     return ebit / avg * HUNDRED
 
 
-def _nopat(c, ebit, tax, pbt, year=None):
-    """NOPAT = EBIT x (1 - effective tax rate). Shared by F18 and F19.
-
-    Pre-tax income <= 0 (decision D8, pending): by default the result is N/A and no statutory rate is
-    substituted. With the company setting `roic_loss_treatment` = no_tax, NOPAT is EBIT with NO tax
-    applied; that is a stated assumption of this setting, not a tax estimate.
-    """
-    tag = "" if year is None else f" (FY{year})"
-    if pbt <= 0:
-        if c.dataset.settings.roic_loss_treatment == "no_tax":
-            c.step(f"NOPAT{tag}", f"{ebit} (no tax applied: pre-tax income {pbt} is zero or negative)", ebit)
-            c.assume("Pre-tax income is zero or negative in at least one year: NOPAT equals EBIT with no tax applied "
-                     "(company setting 'ROIC when pre-tax income is zero or negative'; decision D8 pending)")
-            c.warn(f"FY{year if year is not None else c.fy}: pre-tax income is zero or negative; NOPAT is EBIT with no tax applied")
-            return ebit
-        c.fail("na", "NON_POSITIVE_PBT",
-               f"Pre-Tax Income{tag} is zero or negative, so an effective tax rate would be economically misleading; "
-               "no statutory rate is substituted")
-    etr = tax / pbt
-    c.step(f"Effective Tax Rate (%){tag}", f"{tax} / {pbt}", etr * HUNDRED, "percent")
-    if etr < 0 or etr > 1:
-        c.warn("Effective tax rate is outside 0%-100%; review the tax figures")
-    nopat = ebit * (1 - etr)
-    c.step(f"NOPAT{tag}", f"{ebit} x (1 - {etr})", nopat)
-    if ebit < 0:
-        c.warn("EBIT is negative: NOPAT applies the effective tax rate to an operating loss")
-    return nopat
-
-
 @formula("F18", "Return on Invested Capital", "profitability", "percent",
          "NOPAT / Average Invested Capital x 100; NOPAT = EBIT x (1 - Tax Expense / Pre-Tax Income); "
          "Invested Capital = Total Debt + Total Equity - Cash",
          ["EBIT", "Tax Expense", "Pre-Tax Income", "Opening and closing debt, total equity and cash"],
-         "Pre-tax income <= 0: N/A by default (no substitute tax rate); optional company setting applies no tax. "
-         "Negative average invested capital: N/M.",
+         "Pre-tax income <= 0: N/A (no substitute tax rate). Negative average invested capital: N/M.",
          assumptions=("Financing approach to invested capital",))
 def f18(c):
     ebit = c.ebit()
     tax, pbt = c.value("tax_expense"), c.value("pbt")
     closing, opening = c.invested_capital("closing"), c.invested_capital("opening")
     c.require()
-    nopat = _nopat(c, ebit, tax, pbt)
+    if pbt <= 0:
+        c.fail("na", "NON_POSITIVE_PBT",
+               "Pre-Tax Income is zero or negative, so an effective tax rate would be economically misleading; "
+               "no statutory rate is substituted")
+    etr = tax / pbt
+    c.step("Effective Tax Rate (%)", f"{tax} / {pbt}", etr * HUNDRED, "percent")
+    if etr < 0 or etr > 1:
+        c.warn("Effective tax rate is outside 0%-100%; review the tax figures")
+    nopat = ebit * (1 - etr)
+    c.step("NOPAT", f"{ebit} x (1 - {etr})", nopat)
+    if ebit < 0:
+        c.warn("EBIT is negative: NOPAT applies the effective tax rate to an operating loss")
     avg = _average_capital(c, "Invested Capital", closing, opening)
     return nopat / avg * HUNDRED
-
-
-@formula("F19", "Incremental ROIC", "profitability", "percent",
-         "(NOPAT[t] - NOPAT[t-n]) / (Invested Capital[t] - Invested Capital[t-n]) x 100, "
-         "n = window set per company (decision D7, pending; default 3 years)",
-         ["EBIT, Tax Expense, Pre-Tax Income, debt, total equity and cash in years t and t-n"],
-         "Year t-n missing: N/A. Change in invested capital zero: N/A. Change in invested capital negative or "
-         "below the optional company threshold: calculated and flagged low confidence. Pre-tax income <= 0 in "
-         "either year follows the F18 setting.",
-         version="1.0",
-         assumptions=("Invested capital is the closing balance of each year (financing approach, as F18)",
-                      "NOPAT is built as in F18, using each year's own effective tax rate"))
-def f19(c):
-    n = c.dataset.settings.incremental_roic_years
-    end, begin = c.fy, c.fy - n
-    c.assume(f"Window n = {n} year(s) (company setting; decision D7 pending), comparing FY{begin} with FY{end}")
-    legs = {}
-    for y in (end, begin):
-        sub = Context(c.dataset, y)
-        ebit, tax, pbt = sub.ebit(), sub.value("tax_expense"), sub.value("pbt")
-        ic = sub.invested_capital("closing")
-        c.absorb(sub)
-        legs[y] = (ebit, tax, pbt, ic)
-    c.require()
-    a, b = c.dataset.periods[end], c.dataset.periods[begin]
-    if a.currency != b.currency:
-        c.fail("na", "CURRENCY_MISMATCH", f"FY{begin} is in {b.currency} but FY{end} is in {a.currency}")
-    gaps = [y for y in range(begin + 1, end) if y not in c.dataset.periods]
-    if gaps:
-        c.warn("No data for intermediate year(s): " + ", ".join(f"FY{y}" for y in gaps))
-    nopat = {y: _nopat(c, *legs[y][:3], year=y) for y in (end, begin)}
-    d_nopat = nopat[end] - nopat[begin]
-    d_ic = legs[end][3] - legs[begin][3]
-    c.step("Change in NOPAT", f"{nopat[end]} - {nopat[begin]}", d_nopat)
-    c.step("Change in Invested Capital", f"{legs[end][3]} - {legs[begin][3]}", d_ic)
-    if d_ic == 0:
-        c.fail("na", "ZERO_DENOMINATOR", "Denominator is zero: change in Invested Capital over the window")
-    if d_ic < 0:
-        c.low_confidence.append("Invested capital fell over the window: the ratio relates a change in profit to a "
-                                "reduction in capital and is not comparable with a conventional ROIC")
-    floor = c.dataset.settings.incremental_roic_min_base_pct
-    base = abs(legs[begin][3])
-    if floor is not None and base > 0 and abs(d_ic) < base * floor / HUNDRED:
-        c.low_confidence.append(f"The change in invested capital is below {floor}% of the starting invested capital "
-                                "(a threshold set by the user for this company); small denominators make the ratio unstable")
-    for reason in c.low_confidence:
-        c.warn("Low confidence: " + reason)
-    return d_nopat / d_ic * HUNDRED
-
-
-# ============================ earnings quality (V2) ==========================
-@formula("F8", "Sloan Accruals Ratio", "earnings_quality", "percent",
-         "(Net Income - Operating Cash Flow) / Average Total Assets x 100",
-         ["Net Income", "Operating Cash Flow", "Opening and closing Total Assets"],
-         "Missing opening balance: N/A. Zero average total assets: N/A. Positive means earnings exceed operating cash flow.",
-         assumptions=("Cash flow approach to accruals (net income less operating cash flow); the balance-sheet approach is not used",
-                      "Total net income, consistent with total assets and total operating cash flow"))
-def f8(c):
-    ni, ocf = c.value("net_income"), c.value("ocf")
-    avg = c.average_of("total_assets")
-    c.require()
-    accruals = ni - ocf
-    c.step("Accruals", f"{ni} - {ocf}", accruals)
-    return c.divide(accruals, avg, "Average Total Assets") * HUNDRED
-
-
-# F10 is an alias of F8, not a second metric: evaluate("F10") returns the F8 result.
-ALIASES = {"F10": "F8"}
-
-
-@formula("F9", "Operating Cash Flow to Net Income", "earnings_quality", "multiple", "Operating Cash Flow / Net Income",
-         ["Operating Cash Flow", "Net Income"], "Zero net income: N/A. Negative components flagged.",
-         assumptions=("Total net income, consistent with total operating cash flow",))
-def f9(c):
-    ocf, ni = c.value("ocf"), c.value("net_income")
-    c.require()
-    result = c.divide(ocf, ni, "Net Income")
-    if ni < 0 and ocf < 0:
-        c.warn("Both Operating Cash Flow and Net Income are negative; the positive ratio is misleading")
-    elif ni < 0:
-        c.warn("Net Income is negative; the ratio is difficult to interpret")
-    elif ocf < 0:
-        c.warn("Operating cash flow is negative")
-    return result
 
 
 # ================================= leverage ==================================
@@ -805,85 +702,6 @@ def f55(c):
     return result
 
 
-# ============================ shares and payout (V2) =========================
-# IDs F76 to F79 were assigned by the builder to the four measures the Build Plan describes (share count,
-# payout, retention, Higgins sustainable growth). The methodology document was not available to confirm them.
-@formula("F76", "Change in Shares Outstanding", "shareholder", "percent",
-         "(Shares Outstanding[t] - Shares Outstanding[t-1]) / Shares Outstanding[t-1] x 100",
-         ["Total Shares Outstanding, closing, this year and the prior year"],
-         "Prior year missing or zero: N/A. Not adjusted for splits or bonus issues.",
-         assumptions=("Splits and bonus issues change the share count without raising capital and are not adjusted",))
-def f76(c):
-    now_ = c.value("shares_outstanding")
-    before = c.value("shares_outstanding", c.fy - 1, role="opening")
-    c.assume(f"Opening share count is the closing Total Shares Outstanding of FY{c.fy - 1}")
-    c.require()
-    change = c.divide(now_ - before, before, "Shares Outstanding (prior year)") * HUNDRED
-    c.step("Change in shares", f"{now_} - {before}", now_ - before, "shares")
-    return change
-
-
-def _payout_inputs(c):
-    ni = c.net_income_parent()
-    div = c.value("dividends_paid")
-    c.require()
-    if ni <= 0:
-        c.fail("na", "NON_POSITIVE_EARNINGS", "Net Income is zero or negative; payout and retention are not shown")
-    pref = c.dataset.periods[c.fy].get("preferred_dividends").amount
-    if pref and pref > 0:
-        c.warn("Dividends Paid may include preferred dividends; they are not separated")
-    c.assume("Dividends Paid is the amount in the period's own statements and may relate partly to the prior year's profit")
-    return ni, div
-
-
-@formula("F77", "Dividend Payout Ratio", "shareholder", "percent", "Dividends Paid / Net Income (parent) x 100",
-         ["Dividends Paid", "Net Income (parent-attributable)"], "Net income <= 0: N/A.")
-def f77(c):
-    ni, div = _payout_inputs(c)
-    result = div / ni * HUNDRED
-    if div > ni:
-        c.warn("Dividends paid exceed net income")
-    return result
-
-
-@formula("F78", "Retention Ratio", "shareholder", "percent", "(Net Income - Dividends Paid) / Net Income x 100",
-         ["Dividends Paid", "Net Income (parent-attributable)"],
-         "Net income <= 0: N/A. Negative when dividends exceed net income (warned).")
-def f78(c):
-    ni, div = _payout_inputs(c)
-    retained = ni - div
-    c.step("Retained earnings for the year", f"{ni} - {div}", retained)
-    if retained < 0:
-        c.warn("Dividends paid exceed net income: retention is negative")
-    return retained / ni * HUNDRED
-
-
-@formula("F79", "Sustainable Growth Rate (Higgins)", "shareholder", "percent",
-         "b x ROE / (1 - b x ROE); b = retention ratio; ROE = Net Income (parent) / CLOSING Shareholders' Equity",
-         ["Net Income (parent-attributable)", "Dividends Paid", "Closing parent equity"],
-         "Net income <= 0: N/A. Closing equity <= 0 or 1 - b x ROE <= 0: N/M.",
-         assumptions=("Higgins form: ROE is measured on closing equity, so b x ROE / (1 - b x ROE) equals retained earnings divided by "
-                      "OPENING equity when retained earnings are the only change in equity",
-                      "This ROE uses closing equity and therefore differs from F16, which uses average equity",
-                      "Growth is the rate at which equity grows from retention alone; it is not a forecast"))
-def f79(c):
-    ni, div = _payout_inputs(c)
-    equity = c.value("parent_equity")
-    c.require()
-    if equity <= 0:
-        c.fail("nm", "NON_POSITIVE_EQUITY", "Closing shareholders' equity is zero or negative; the Higgins form is not meaningful")
-    b = (ni - div) / ni
-    roe = ni / equity
-    c.step("Retention ratio b", f"({ni} - {div}) / {ni}", b, "multiple")
-    c.step("ROE on closing equity", f"{ni} / {equity}", roe, "multiple")
-    denominator = 1 - b * roe
-    if denominator <= 0:
-        c.fail("nm", "NON_POSITIVE_DENOMINATOR", "1 - b x ROE is zero or negative; the Higgins form is not meaningful")
-    if b < 0:
-        c.warn("Dividends paid exceed net income: retention is negative and equity shrinks")
-    return b * roe / denominator * HUNDRED
-
-
 # ================================ evaluation =================================
 def format_value(value: Decimal, unit: str, currency: str = "") -> str:
     if unit == "percent":
@@ -901,7 +719,6 @@ INDUSTRY_BLOCKED = ("bank", "nbfc", "insurance")
 def evaluate(formula_id: str, dataset, fiscal_year: int | None, *, start_year: int | None = None,
              market=None) -> dict:
     """Run one formula and return its fully traceable result."""
-    formula_id = ALIASES.get(formula_id, formula_id)
     f = REGISTRY[formula_id]
     c = Context(dataset, fiscal_year, start_year, market)
     for a in f.assumptions:
@@ -934,6 +751,5 @@ def evaluate(formula_id: str, dataset, fiscal_year: int | None, *, start_year: i
         "value": None if value is None else str(value),
         "display": format_value(value, f.unit, currency) if value is not None else {"na": "N/A", "nm": "N/M"}[status],
         "reason": reason, "reason_code": code, "estimated": c.estimated, "method": c.method,
-        "low_confidence": bool(c.low_confidence), "low_confidence_reasons": list(c.low_confidence),
         "inputs": c.inputs, "steps": c.steps, "assumptions": c.assumptions, "warnings": c.warnings,
     }

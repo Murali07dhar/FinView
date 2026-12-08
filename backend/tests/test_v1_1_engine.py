@@ -183,7 +183,7 @@ def test_display_unit_change_changes_no_ratio():
 
 
 def test_engine_version_is_bumped_for_the_new_formula_basis():
-    assert ENGINE_VERSION == "2.0.0"
+    assert ENGINE_VERSION == "1.1.0"
 
 
 # ------------------------------------------------------------------ 1.1.5 disclosures and reconciliation

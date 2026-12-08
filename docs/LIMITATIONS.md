@@ -22,22 +22,6 @@
 - The sub-industry list is a working list, not an official taxonomy. Segment mix is free text with a percentage share.
 - The Titan-specific data tasks and the methodology-decision cross-reference are incomplete (see V1_1_CHANGES.md).
 
-## Scores and V2 formulas
-- Altman, Piotroski and Beneish are published models fitted on other populations. They are not re-estimated for this company,
-  sector or market, and none is a finding of distress or fraud. No composite, blended number or verdict colour is produced.
-- Altman variant is chosen from the manufacturer flag and listing status on the profile, never inferred. Private manufacturers
-  (Z') are out of scope (D6). Original Z needs an entered market capitalisation and applies to the valuation year only.
-- Piotroski needs an opening balance for last year as well as this year for three of its signals; short histories give "x of 9
-  evaluable". Share splits and bonus issues are not adjusted. Piotroski is the raw count (D5).
-- Beneish uses total net income as a proxy for income from continuing operations, and depreciation and amortisation for
-  depreciation. It shows the raw score; any cutoff is the owner's setting (D4).
-- DuPont is on parent-attributable earnings and equity with average balances. A negative-equity or loss year can be computed
-  but is not comparable with a profitable year (warned).
-- Incremental ROIC compares two points a window apart; a falling invested capital or a user-set small base gives a
-  low-confidence flag, not a verdict. The window (D7) and pre-tax-loss treatment (D8) are pending owner decisions.
-- F76 to F79 use IDs assigned by the builder (B1); the sustainable growth rate is not a forecast.
-- Not built: F24, F28, F38, F39, F44 to F46, F52 to F54, F56, F57, F61, F62 (definitions not available) and the V2.2 governance module.
-
 ## Data handling
 - Companies and financial years are archived, not deleted: they are hidden from analysts and viewers, remain in the
   database and can be restored by an admin. There is no purge function. Someone with direct access to the database file
